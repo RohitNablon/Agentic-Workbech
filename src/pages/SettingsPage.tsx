@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Settings as SettingsIcon, Bell, Shield, Palette, Key, Save, Github, ToggleLeft, ToggleRight, AlertTriangle, Eye, EyeOff, Copy, Check } from 'lucide-react'
+import { Settings as SettingsIcon, Bell, Shield, Key, Save, Github, ToggleLeft, ToggleRight, AlertTriangle, Eye, EyeOff, Copy, Check } from 'lucide-react'
 
 const SettingsPage = () => {
     const [notifications, setNotifications] = useState({
@@ -200,6 +200,30 @@ const SettingsPage = () => {
                             </div>
                             <button className="px-6 py-4 rounded-xl bg-white/5 hover:bg-white/10 hover:text-white transition-colors font-semibold whitespace-nowrap">
                                 Regenerate Key
+                            </button>
+                        </div>
+                    </SettingSection>
+                </div>
+
+                {/* Developer Tools */}
+                <div className="lg:col-span-2">
+                    <SettingSection icon={SettingsIcon} title="Developer Tools">
+                        <div className="flex flex-col md:flex-row items-center justify-between p-6 rounded-2xl bg-error/5 border border-error/10 gap-6">
+                            <div>
+                                <p className="font-bold text-lg text-error">Reset Demo Data</p>
+                                <p className="text-gray-400">Clear all local storage data and restore default mock repositories and runs.</p>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    if (confirm('Are you sure you want to reset all data? This will clear your custom repositories and runs.')) {
+                                        localStorage.removeItem('guardian_repositories');
+                                        localStorage.removeItem('guardian_runs');
+                                        window.location.href = '/';
+                                    }
+                                }}
+                                className="px-6 py-3 rounded-xl bg-error/10 hover:bg-error text-error hover:text-white border border-error/20 transition-all font-bold"
+                            >
+                                Reset to Defaults
                             </button>
                         </div>
                     </SettingSection>

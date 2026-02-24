@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Home, Database, Settings, User, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 

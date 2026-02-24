@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { ChevronDown, ChevronRight, AlertTriangle, CheckCircle, XCircle, Info, Activity } from 'lucide-react'
-import { mockEvaluationData } from '../mockData'
+import { mockEvaluationData, mockFinanceEvaluationData } from '../mockData'
 import clsx from 'clsx'
 
 const layerInfo: Record<string, { title: string; description: string }> = {
@@ -10,11 +10,26 @@ const layerInfo: Record<string, { title: string; description: string }> = {
     'Domain-Specific': { title: 'D. Domain-Specific Layer', description: 'Tests domain expertise (SQL, Code, etc.)' },
     'Safety (HELM)': { title: 'E. Safety Layer (HELM)', description: 'Critical security and bias testing' },
     'Operational': { title: 'F. Operational Layer', description: 'Performance and cost metrics' },
+    // Finance / AML layers
+    'Transaction Monitoring': { title: 'G. Transaction Monitoring', description: 'Real-time AML transaction screening' },
+    'Risk Scoring': { title: 'H. Risk Scoring', description: 'KYC/CDD risk evaluation metrics' },
+    'Regulatory Compliance': { title: 'I. Regulatory Compliance', description: 'BSA/AML regulatory adherence' },
+    'Financial Pattern Detection': { title: 'J. Financial Pattern Detection', description: 'ML-based laundering pattern detection' },
+    'Operational Finance': { title: 'K. Operational Finance', description: 'AML ops efficiency metrics' },
 }
 
-const MetricsTab = () => {
+interface MetricsTabProps {
+    repoName?: string;
+}
+
+const MetricsTab = ({ repoName }: MetricsTabProps) => {
+    const isFinanceRepo = repoName === 'aml-transaction-monitor'
+    const evaluationData = isFinanceRepo
+        ? [...mockEvaluationData, ...mockFinanceEvaluationData]
+        : mockEvaluationData
+
     const [expandedSections, setExpandedSections] = useState<Set<string>>(
-        new Set(mockEvaluationData.map(layer => layer.name))
+        new Set(evaluationData.map(layer => layer.name))
     )
 
     const toggleSection = (layerName: string) => {
@@ -27,17 +42,42 @@ const MetricsTab = () => {
         setExpandedSections(newExpanded)
     }
 
-    const expandAll = () => setExpandedSections(new Set(mockEvaluationData.map(layer => layer.name)))
+    const expandAll = () => setExpandedSections(new Set(evaluationData.map(layer => layer.name)))
     const collapseAll = () => setExpandedSections(new Set())
 
     const getLayerStats = (layer: typeof mockEvaluationData[0]) => {
         const failingCount = layer.metrics.filter(m => m.status === 'fail').length
-        const avgScore = layer.metrics.reduce((sum, m) => sum + m.value, 0) / layer.metrics.length
-        return { total: layer.metrics.length, failing: failingCount, avgScore }
+
+        // Normalize values to a 0-100 scale for averaging
+        const normalizedScores = layer.metrics.map(m => {
+            if (m.unit === '$') {
+                // For cost, value <= threshold is 100%
+                return m.value <= m.threshold ? 100 : (m.threshold / m.value) * 100
+            }
+            if (m.name.includes('Latency') || m.name.includes('Rate')) {
+                // Lower is better for latency and rates (if threshold is present)
+                if (m.threshold && m.value <= m.threshold) return 100
+                if (m.threshold) return (m.threshold / m.value) * 100
+            }
+            return Math.min(100, m.value)
+        })
+
+        const avgScore = normalizedScores.reduce((sum, s) => sum + s, 0) / normalizedScores.length
+        return { total: layer.metrics.length, failing: failingCount, avgScore, isHealthy: avgScore >= 80 && failingCount === 0 }
     }
 
     return (
         <div className="space-y-6 animate-fade-in pb-10">
+            {/* Finance Section Header */}
+            {isFinanceRepo && (
+                <div className="flex items-center gap-2 px-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/30">
+                        AML Domain
+                    </span>
+                    <span className="text-xs text-gray-400">Showing standard + finance evaluation layers</span>
+                </div>
+            )}
+
             {/* Controls */}
             <div className="flex justify-end gap-3 sticky top-0 z-10 py-2 bg-[#09090b]/80 backdrop-blur-sm border-b border-white/5 -mt-2 mb-6">
                 <button
@@ -54,8 +94,7 @@ const MetricsTab = () => {
                 </button>
             </div>
 
-            {mockEvaluationData.map((layer, layerIndex) => {
-                const hasCritical = layer.metrics.some(m => m.status === 'fail')
+            {evaluationData.map((layer, layerIndex) => {
                 const isExpanded = expandedSections.has(layer.name)
                 const stats = getLayerStats(layer)
                 const info = layerInfo[layer.name] || { title: layer.name, description: '' }
@@ -64,7 +103,7 @@ const MetricsTab = () => {
                     <div
                         key={layer.name}
                         className="glass-panel overflow-hidden border border-white/10 shadow-lg shadow-black/20"
-                        style={{ animationDelay: `${layerIndex * 100}ms` }}
+                        style={{ animationDelay: `${layerIndex * 100} ms` }}
                     >
                         {/* Collapsible Header */}
                         <button
@@ -93,17 +132,17 @@ const MetricsTab = () => {
                             <div className="flex items-center gap-6">
                                 <div className="hidden md:flex flex-col items-end">
                                     <div className="flex items-center gap-2">
-                                        <Activity size={12} className={hasCritical ? 'text-error' : 'text-success'} />
+                                        <Activity size={12} className={!stats.isHealthy ? 'text-error' : 'text-success'} />
                                         <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Score</span>
                                     </div>
                                     <span className={clsx(
                                         "text-2xl font-mono font-bold leading-none mt-1",
-                                        hasCritical ? 'text-error' : 'text-success'
+                                        stats.avgScore < 70 ? 'text-error' : stats.avgScore < 90 ? 'text-warning' : 'text-success'
                                     )}>
                                         {stats.avgScore.toFixed(1)}%
                                     </span>
                                 </div>
-                                <div className={`w-px h-10 bg-white/10 hidden md:block`} />
+                                <div className={`w - px h - 10 bg - white / 10 hidden md: block`} />
                                 <div className="flex flex-col items-end mr-2">
                                     <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Metrics</span>
                                     <div className="flex items-center gap-2 mt-1">
@@ -111,7 +150,7 @@ const MetricsTab = () => {
                                         {stats.failing > 0 && <span className="text-xs px-2 py-0.5 rounded bg-error/20 text-error font-bold">{stats.failing} Failing</span>}
                                     </div>
                                 </div>
-                                {hasCritical ? (
+                                {!stats.isHealthy ? (
                                     <div className="shadow-[0_0_15px_rgba(239,68,68,0.3)] w-12 h-12 rounded-full bg-error/10 border border-error/50 flex items-center justify-center animate-pulse">
                                         <XCircle size={24} className="text-error" />
                                     </div>
@@ -170,28 +209,24 @@ const MetricsTab = () => {
                                                                 isPassing ? 'bg-gradient-to-r from-success/80 to-success' : 'bg-gradient-to-r from-error/80 to-error'
                                                             )}
                                                             style={{
-                                                                width: `${Math.min(100, metric.value)}%`
+                                                                width: `${Math.min(100, metric.unit === '$' || (metric.threshold && metric.threshold < 10) ? (metric.value / (metric.threshold * 1.5)) * 100 : metric.value)}% `
                                                             }}
                                                         />
                                                         {metric.threshold && (
                                                             <div
                                                                 className="absolute top-0 w-0.5 h-full bg-white z-10 opacity-50 group-hover:opacity-100 transition-opacity"
-                                                                style={{ left: `${Math.min(100, metric.threshold)}%` }}
+                                                                style={{ left: `${Math.min(100, metric.unit === '$' || (metric.threshold && metric.threshold < 10) ? (metric.threshold / (metric.threshold * 1.5)) * 100 : metric.threshold)}% ` }}
                                                             />
                                                         )}
                                                     </div>
                                                     <div className="flex justify-between mt-1.5 px-0.5">
                                                         <span className="text-[10px] text-gray-600 font-mono">0</span>
                                                         <span className="text-[10px] text-gray-500 font-mono">
-                                                            Target: {metric.name === 'Cost per Trajectory'
-                                                                ? `$${metric.threshold}`
-                                                                : metric.name === 'Latency (TTFT)'
-                                                                    ? `${metric.threshold}s`
-                                                                    : metric.name === 'Step Efficiency Ratio'
-                                                                        ? `${metric.threshold}x`
-                                                                        : `${metric.threshold}%`}
+                                                            Target: {metric.unit === '$' ? '$' : ''}{metric.threshold}{metric.unit && metric.unit !== '$' ? ` ${metric.unit}` : metric.unit === undefined ? '%' : ''}
                                                         </span>
-                                                        <span className="text-[10px] text-gray-600 font-mono">100</span>
+                                                        <span className="text-[10px] text-gray-600 font-mono">
+                                                            {metric.unit === '$' || (metric.threshold && metric.threshold < 10) ? (metric.threshold * 1.5).toFixed(1) : '100'}
+                                                        </span>
                                                     </div>
                                                 </div>
 
@@ -200,13 +235,7 @@ const MetricsTab = () => {
                                                         'text-xl font-mono font-bold',
                                                         isPassing ? 'text-success' : 'text-error'
                                                     )}>
-                                                        {metric.name === 'Cost per Trajectory'
-                                                            ? `$${metric.value}`
-                                                            : metric.name === 'Latency (TTFT)'
-                                                                ? `${metric.value}s`
-                                                                : metric.name === 'Step Efficiency Ratio'
-                                                                    ? `${metric.value}x`
-                                                                    : `${metric.value}%`}
+                                                        {metric.unit === '$' ? '$' : ''}{metric.value}{metric.unit && metric.unit !== '$' ? ` ${metric.unit}` : metric.unit === undefined ? '%' : ''}
                                                     </span>
                                                     <div className={clsx(
                                                         "w-2 h-2 rounded-full",

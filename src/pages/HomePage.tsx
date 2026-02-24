@@ -6,6 +6,7 @@ import { mockRepositories, mockEvaluationRuns, EvaluationRun, Repository } from 
 // Mock available repos from GitHub
 const mockAvailableRepos = [
     { name: 'text2sql-analyst', private: false, stars: 45, language: 'Python' },
+    { name: 'aml-transaction-monitor', private: true, stars: 124, language: 'Python' },
     { name: 'inventory-optimization-bot', private: true, stars: 12, language: 'TypeScript' },
     { name: 'logistics-route-planner', private: false, stars: 89, language: 'Python' },
     { name: 'market-trend-predictor', private: true, stars: 23, language: 'Python' },
@@ -17,11 +18,34 @@ const mockAvailableRepos = [
 const HomePage = () => {
     const [repositories, setRepositories] = useState<Repository[]>(() => {
         const saved = localStorage.getItem('guardian_repositories');
-        return saved ? JSON.parse(saved) : mockRepositories;
+        let initialValues = saved ? JSON.parse(saved) : mockRepositories;
+
+        // Migration: Ensure aml-transaction-monitor is present
+        if (!initialValues.some((r: any) => r.name === 'aml-transaction-monitor')) {
+            const amlRepo = mockRepositories.find(r => r.name === 'aml-transaction-monitor');
+            if (amlRepo) initialValues = [...initialValues, amlRepo];
+        }
+        return initialValues;
     });
+
     const [evaluationRuns, setEvaluationRuns] = useState<EvaluationRun[]>(() => {
         const saved = localStorage.getItem('guardian_runs');
-        return saved ? JSON.parse(saved) : mockEvaluationRuns;
+        let initialValues = saved ? JSON.parse(saved) : mockEvaluationRuns;
+
+        // Migration: Ensure aml run is present
+        if (!initialValues.some((r: any) => r.repoName === 'aml-transaction-monitor')) {
+            const amlRuns = mockEvaluationRuns.filter(r => r.repoName === 'aml-transaction-monitor');
+            initialValues = [...amlRuns, ...initialValues];
+        }
+
+        // Data Cleansing: Ensure mock runs are mapped correctly (fixes potential localStorage corruption)
+        const fixedValues = initialValues.map((run: any) => {
+            if (run.id === '1' || run.commitId === 'a3f9d2e') return { ...run, repoName: 'supply-chain-optimizer' };
+            if (run.id === '6' || run.commitId === 'f8c3d1a') return { ...run, repoName: 'aml-transaction-monitor' };
+            return run;
+        });
+
+        return fixedValues;
     });
     const [showAddRepoModal, setShowAddRepoModal] = useState(false)
     const [wizardStep, setWizardStep] = useState(1)
@@ -498,23 +522,40 @@ const HomePage = () => {
                         <p className="text-sm text-gray-400 mt-1">Add a repository</p>
                     </div>
 
-                    {repositories.map((repo) => (
-                        <div
-                            key={repo.id}
-                            className="glass-panel-hover p-6 cursor-pointer"
-                        >
-                            <div className="flex items-center justify-between mb-4">
-                                <h3 className="font-semibold text-lg">{repo.name}</h3>
-                                <div className={`w-3 h-3 rounded-full ${repo.status === 'active' ? 'bg-success animate-pulse' : 'bg-gray-500'}`}></div>
+                    {repositories.map((repo) => {
+                        // Find the newest run for this repo by checking date strings
+                        const latestRun = [...evaluationRuns]
+                            .filter(run => run.repoName === repo.name)
+                            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+                        const cardContent = (
+                            <div className="glass-panel-hover p-6 h-full transition-all">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h3 className="font-semibold text-lg">{repo.name}</h3>
+                                    <div className={`w-3 h-3 rounded-full ${repo.status === 'active' ? 'bg-success animate-pulse' : 'bg-gray-500'}`}></div>
+                                </div>
+                                <p className="text-sm text-gray-400">Last evaluated: {repo.lastEvaluation}</p>
+                                <div className="mt-4 pt-4 border-t border-white/10">
+                                    <span className={`text-xs px-3 py-1 rounded-full ${repo.status === 'active' ? 'bg-success/10 text-success' : 'bg-gray-500/10 text-gray-400'}`}>
+                                        {repo.status.toUpperCase()}
+                                    </span>
+                                </div>
                             </div>
-                            <p className="text-sm text-gray-400">Last evaluated: {repo.lastEvaluation}</p>
-                            <div className="mt-4 pt-4 border-t border-white/10">
-                                <span className={`text-xs px-3 py-1 rounded-full ${repo.status === 'active' ? 'bg-success/10 text-success' : 'bg-gray-500/10 text-gray-400'}`}>
-                                    {repo.status.toUpperCase()}
-                                </span>
+                        );
+
+                        return latestRun && !['scheduled', 'running'].includes(latestRun.status) ? (
+                            <Link
+                                key={repo.id}
+                                to={`/evaluation/${latestRun.id}`}
+                                className="cursor-pointer block"
+                            >
+                                {cardContent}
+                            </Link>
+                        ) : (
+                            <div key={repo.id} className="cursor-default">
+                                {cardContent}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </section>
 

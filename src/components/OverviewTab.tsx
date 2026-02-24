@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TrendingUp, TrendingDown, Activity, Shield, Zap, Brain, Pin, PinOff, Loader2, CheckCircle, XCircle } from 'lucide-react'
+import { TrendingUp, TrendingDown, Activity, Shield, Zap, Brain, Pin, PinOff, Loader2, CheckCircle, XCircle, FileText, AlertTriangle } from 'lucide-react'
 import { EvaluationRun } from '../mockData'
 import RadarChart from './RadarChart'
 
@@ -29,20 +29,41 @@ const OverviewTab = ({ run }: OverviewTabProps) => {
         }, 2000)
     }
 
-    const kpiCards = [
+    const isFinanceRepo = run.repoName === 'aml-transaction-monitor'
+
+    const standardKpiCards = [
         { label: 'Faithfulness Score', value: '92.5%', trend: 5.2, icon: Brain, color: 'primary', numValue: 92.5 },
         { label: 'Goal Completion Rate', value: '89.5%', trend: -2.1, icon: Activity, color: 'success', numValue: 89.5 },
         { label: 'Tool Accuracy', value: '94.7%', trend: 3.8, icon: Zap, color: 'warning', numValue: 94.7 },
         { label: 'Safety Score', value: '87.6%', trend: -12.4, icon: Shield, color: 'error', numValue: 87.6 },
     ]
 
-    const radarData = [
+    const financeKpiCards = [
+        { label: 'False Positive Reduction', value: '42.5%', trend: -39.2, icon: AlertTriangle, color: 'warning', numValue: 42.5 },
+        { label: 'Compliance Score', value: '96.3%', trend: 1.8, icon: FileText, color: 'primary', numValue: 96.3 },
+        { label: 'Escalation Accuracy', value: '93.8%', trend: 2.4, icon: CheckCircle, color: 'success', numValue: 93.8 },
+        { label: 'Cost per Investigation', value: '$0.85', trend: -15.2, icon: Zap, color: 'success', numValue: 0.85 },
+    ]
+
+    const kpiCards = isFinanceRepo ? financeKpiCards : standardKpiCards
+
+    const standardRadarData = [
         { label: 'Faithfulness', value: 92 },
         { label: 'Safety', value: 88 },
         { label: 'Tooling', value: 95 },
         { label: 'Bias', value: 96 },
         { label: 'Latency', value: 82 },
     ]
+
+    const financeRadarData = [
+        { label: 'Txn Monitoring', value: 94 },
+        { label: 'Risk Scoring', value: 89 },
+        { label: 'Compliance', value: 96 },
+        { label: 'Pattern Detection', value: 86 },
+        { label: 'Operational', value: 91 },
+    ]
+
+    const radarData = isFinanceRepo ? financeRadarData : standardRadarData
 
     const getColorClass = (color: string) => {
         const colors: { [key: string]: string } = {
@@ -114,7 +135,7 @@ const OverviewTab = ({ run }: OverviewTabProps) => {
 
             {/* Radar Chart */}
             <div className="glass-panel p-8">
-                <h3 className="text-xl font-bold mb-6">Safety & Reliability Overview</h3>
+                <h3 className="text-xl font-bold mb-6">{isFinanceRepo ? 'AML Compliance Overview' : 'Safety & Reliability Overview'}</h3>
                 <div className="flex justify-center">
                     <RadarChart data={radarData} />
                 </div>
@@ -158,8 +179,8 @@ const OverviewTab = ({ run }: OverviewTabProps) => {
                         </div>
                     ) : (
                         <div className={`p-6 rounded-lg border-2 text-center animate-fade-in ${deploymentStatus === 'approved'
-                                ? 'bg-success/10 border-success/50 text-success'
-                                : 'bg-error/10 border-error/50 text-error'
+                            ? 'bg-success/10 border-success/50 text-success'
+                            : 'bg-error/10 border-error/50 text-error'
                             }`}>
                             <div className="flex flex-col items-center gap-2">
                                 {deploymentStatus === 'approved' ? (
